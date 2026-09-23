@@ -557,7 +557,8 @@ function dbKeys(store){
 /* ========== Memory Optimizer ========== */
 var _memOptCancelToken = { cancelled: false };
 function cancelMemoryOpt(){
-  _memOptCancelToken.cancelled = true;
+ _memOptCancelToken.cancelled = true;
+ abortAllRaceControllers();
 }
 // 在 game.js 中，修复 optimizeMemory 函数
 function optimizeMemory(callback, forceDetail){
@@ -812,6 +813,16 @@ function fetchGameHTML(mirrorURL, timeoutMs){
   }).then(validateGameHTML);
 }
 
+/* 全局竞速控制器:允许外部取消正在进行的竞速请求 */
+var _raceCancelControllers = null;
+function abortAllRaceControllers(){
+  if(!_raceCancelControllers) return;
+  _raceCancelControllers.forEach(function(c){
+    if(c && c.abort){ try { c.abort(); } catch(e) {} }
+  });
+  _raceCancelControllers = null;
+}
+
 /* 并发竞速拉取:同时发起多个镜像请求,第一个成功的胜出,其余忽略。
    用于"自动选择"或首个镜像超时时快速切换,弱网下显著降低等待时间。 */
 function fetchGameHTMLRacing(urls, timeoutMs){
@@ -822,6 +833,7 @@ function fetchGameHTMLRacing(urls, timeoutMs){
     var lastErr = null;
     var settled = false;
     var controllers = [];
+    _raceCancelControllers = controllers;
     function abortAll(except){
       for(var i=0;i<controllers.length;i++){
         if(controllers[i] && controllers[i] !== except && controllers[i].abort){
@@ -829,6 +841,14 @@ function fetchGameHTMLRacing(urls, timeoutMs){
         }
       }
     }
+    var globalTimer = setTimeout(function(){
+      if(!settled){
+        settled = true;
+        abortAll(null);
+        _raceCancelControllers = null;
+        reject(new Error('RACE_TIMEOUT'));
+      }
+    }, t + 3000);
     urls.forEach(function(u){
       var opts = { mode:'cors', credentials:'omit', redirect:'follow' };
       var controller = null;
@@ -840,26 +860,34 @@ function fetchGameHTMLRacing(urls, timeoutMs){
       var timer = setTimeout(function(){
         if(controller){ try{ controller.abort(); }catch(e){} }
       }, t);
+      var fetchDone = false;
       fetch(u, opts).then(function(r){
         clearTimeout(timer);
-        if(settled) { try{ if(controller) controller.abort(); }catch(e){} return; }
+        if(settled) { try{ if(controller) controller.abort(); }catch(e){} return null; }
         if(r.status<200||r.status>=300){ throw new Error('HTTP '+r.status); }
         return r.text();
       }).then(function(html){
+        fetchDone = true;
         if(settled) return null;
         return validateGameHTML(html);
       }).then(function(valid){
         if(settled || valid == null) return;
         settled = true;
+        clearTimeout(globalTimer);
         abortAll(controller);
+        _raceCancelControllers = null;
         resolve({ html: valid, url: u });
       }).catch(function(err){
         clearTimeout(timer);
         lastErr = err;
-        pending--;
-        if(pending <= 0 && !settled){
-          settled = true;
-          reject(lastErr || new Error('ALL_MIRRORS_FAILED'));
+        if(!fetchDone && !settled){
+          pending--;
+          if(pending <= 0 && !settled){
+            settled = true;
+            clearTimeout(globalTimer);
+            _raceCancelControllers = null;
+            reject(lastErr || new Error('ALL_MIRRORS_FAILED'));
+          }
         }
       });
     });
@@ -1254,12 +1282,20 @@ function launchGame(version,onProgress,onReady,onError,autoMode){
           var u = buildMirrorURL(version.mirrors[order[oi]], version);
           if(u) raceURLs.push(u);
         }
+        if(raceURLs.length === 0){
+          try{onProgress('正在从 '+rawMirror.name+' 下载游戏文件...',40);}catch(e){}
+          racePromise = fetchGameHTML(mirrorURL).then(function(html){
+            raceWinner = { html: html, url: mirrorURL };
+            return html;
+          });
+        } else {
         try{onProgress('正在智能选择最快镜像...',40);}catch(e){}
         racePromise = fetchGameHTMLRacing(raceURLs, 15000).then(function(res){
           raceWinner = res;
           try{onProgress('已选择最快镜像,下载游戏文件...',60);}catch(e){}
           return res.html;
         });
+        }
       } else {
         try{onProgress('正在从 '+rawMirror.name+' 下载游戏文件...',40);}catch(e){}
         racePromise = fetchGameHTML(mirrorURL).then(function(html){

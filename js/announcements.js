@@ -8,6 +8,19 @@
 
   var ANNOUNCEMENTS = [
     {
+      version: 'v1.6.0',
+      date: '2026-09-23',
+      title: 'MCJS Launcher v1.6.0 版本库同步 · 收藏与游玩统计',
+      items: [
+        { tag: '同步', text: '<strong>重新对齐 MCJS 官网</strong>：版本库重新从 mcjs.link 获取最新信息，同步全部版本体积数据，补录此前缺失的 <strong>Eaglercraft 1.13.2 WASM</strong>（arlen 移植 / Enchantment-Niko 汉化，支持远程联机与局域网）' },
+        { tag: '新增', text: '<strong>版本收藏</strong>：每张卡片右上角可一键收藏（星标），收藏的版本自动排在分组最前，并支持「收藏」快速筛选' },
+        { tag: '新增', text: '<strong>快速筛选栏</strong>：主页新增 全部 / 收藏 / WASM / JS / 可联机 五个胶囊筛选按钮，快速定位想要的版本' },
+        { tag: '新增', text: '<strong>游戏时长统计</strong>：自动记录每个版本的累计游玩时长、启动次数与最后游玩时间，卡片上一目了然；「关于 / 环境」中可查看总游玩时长' },
+        { tag: '优化', text: '<strong>搜索能力增强</strong>：搜索现已覆盖版本号、原作者、汉化者、语言、特性标签与简介，搜「中文」「联机」「汉化者 ID」等都能命中' },
+        { tag: '修复', text: '<strong>误启动问题</strong>：修复点击卡片上「下载临时皮肤」链接时会同时触发游戏启动的问题，现在只执行下载' }
+      ]
+    },
+    {
       version: 'v1.5.1',
       date: '2026-09-06',
       title: 'MCJS Launcher v1.5.1 1.21.11 简介同步与临时皮肤',

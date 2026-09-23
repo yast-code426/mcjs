@@ -4,8 +4,8 @@
  * - 缓存条目上限自动清理(FIFO)
  * 纯 ES5 写法,不使用 async/await 与箭头函数。
  */
-var CACHE_VERSION = 'mcjs-sw-v3-r2';
-var STATIC_CACHE = 'mcjs-static-v3-r2';
+var CACHE_VERSION = 'mcjs-sw-v4';
+var STATIC_CACHE = 'mcjs-static-v4';
 var GAME_CACHE_PREFIX = 'mcjs-game-';
 var DEFAULT_CACHE_LIMIT = 600; // 默认缓存条目数量限制
 var FETCH_TIMEOUT = 12000;    // 网络回源超时(ms)
@@ -94,7 +94,7 @@ function checkAndTrimCache(cache) {
 
 /* Install:预缓存启动器核心静态资源,失败不阻塞激活 */
 self.addEventListener('install', function (event) {
-  console.log('[SW] Installing v3...');
+  console.log('[SW] Installing v4...');
   event.waitUntil(
     caches.open(STATIC_CACHE).then(function (cache) {
       return cache.addAll(STATIC_ASSETS).then(function () {
@@ -110,7 +110,7 @@ self.addEventListener('install', function (event) {
 
 /* Activate:清理全部旧版本缓存 */
 self.addEventListener('activate', function (event) {
-  console.log('[SW] Activating v3...');
+  console.log('[SW] Activating v4...');
   event.waitUntil(
     caches.keys().then(function (cacheNames) {
       return Promise.all(

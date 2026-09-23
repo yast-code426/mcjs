@@ -73,6 +73,104 @@ if (typeof settings.soundVolume === 'number' && settings.soundVolume > 0 && sett
 // 确保 window.MCJS_SETTINGS 始终可用（供 game.js / 插件读取）
 window.MCJS_SETTINGS = settings;
 
+/* ========== v1.6 游戏时长统计 ========== */
+var STATS_KEY = 'mcjs_play_stats';
+var playStats = loadPlayStats();
+var playSessionStart = 0;
+var playSessionId = null;
+function loadPlayStats(){
+  try {
+    var o = JSON.parse(localStorage.getItem(STATS_KEY) || '{}');
+    return (o && typeof o === 'object') ? o : {};
+  } catch(e){ return {}; }
+}
+function savePlayStats(){
+  try { localStorage.setItem(STATS_KEY, JSON.stringify(playStats)); } catch(e){}
+}
+function ensureStatEntry(id){
+  if(!playStats[id]) playStats[id] = {count:0, seconds:0, last:0};
+  return playStats[id];
+}
+function playStart(id){
+  playSessionId = id;
+  playSessionStart = Date.now();
+}
+function playEnd(){
+  if(!playSessionId || !playSessionStart){ playSessionId=null; playSessionStart=0; return; }
+  var secs = Math.floor((Date.now() - playSessionStart) / 1000);
+  if(secs >= 1){
+    var e = ensureStatEntry(playSessionId);
+    e.count += 1;
+    e.seconds += secs;
+    e.last = Date.now();
+    savePlayStats();
+  }
+  playSessionId = null;
+  playSessionStart = 0;
+}
+function formatPlayDuration(sec){
+  if(!sec) return '0分钟';
+  if(sec < 60) return sec + '秒';
+  var m = Math.floor(sec/60);
+  if(m < 60) return m + '分钟';
+  var h = Math.floor(m/60);
+  var rm = m % 60;
+  if(h < 24) return h + '小时' + (rm ? rm + '分' : '');
+  var d = Math.floor(h/24);
+  return d + '天' + (h%24 ? (h%24) + '小时' : '');
+}
+function formatRelativeTime(ts){
+  if(!ts) return '';
+  var diff = Date.now() - ts;
+  var min = Math.floor(diff/60000);
+  if(min < 1) return '刚刚';
+  if(min < 60) return min + '分钟前';
+  var h = Math.floor(min/60);
+  if(h < 24) return h + '小时前';
+  var d = Math.floor(h/24);
+  if(d < 30) return d + '天前';
+  var mo = Math.floor(d/30);
+  if(mo < 12) return mo + '个月前';
+  return Math.floor(mo/12) + '年前';
+}
+function getPlayStat(id){ return playStats[id] || null; }
+function totalPlaySeconds(){
+  var t=0; for(var k in playStats){ t += playStats[k].seconds||0; } return t;
+}
+
+/* ========== v1.6 收藏 / 快速筛选 ========== */
+var FAV_KEY = 'mcjs_favorites';
+var favorites = loadFavorites();
+var activeFilter = 'all';          // all | js | wasm | fav | online
+function loadFavorites(){
+  try {
+    var arr = JSON.parse(localStorage.getItem(FAV_KEY) || '[]');
+    return Array.isArray(arr) ? arr : [];
+  } catch(e){ return []; }
+}
+function saveFavorites(){
+  try { localStorage.setItem(FAV_KEY, JSON.stringify(favorites)); } catch(e){}
+}
+function isFavorite(id){
+  for(var i=0;i<favorites.length;i++){ if(favorites[i]===id) return true; }
+  return false;
+}
+function toggleFavorite(id){
+  if(isFavorite(id)){
+    favorites = favorites.filter(function(x){ return x !== id; });
+  } else {
+    favorites.push(id);
+  }
+  saveFavorites();
+}
+function passesFilter(ver){
+  if(activeFilter === 'fav') return isFavorite(ver.id);
+  if(activeFilter === 'js') return ver.engine === 'JS';
+  if(activeFilter === 'wasm') return ver.engine === 'WASM' || ver.engine === 'WebGL2';
+  if(activeFilter === 'online') return ver.multiplayer === true;
+  return true;
+}
+
 var searchQuery = '';
 var searchDebounceTimer = null;
 var sound = null;
@@ -383,9 +481,21 @@ function renderHighlightedDetail(detailText) {
   }
 }
 
+function renderPlayMeta(ver){
+  var st = getPlayStat(ver.id);
+  if(!st || !st.seconds){
+    return '<span class="card-size">' + ver.size + '</span>';
+  }
+  return '<span class="card-size">' + ver.size + '</span>' +
+    '<span class="card-played" title="累计游玩 ' + formatPlayDuration(st.seconds) + ' · 启动' + st.count + '次">' +
+      '<span class="card-played-time">已玩 ' + formatPlayDuration(st.seconds) + '</span>' +
+      (st.last ? '<span class="card-played-last">' + formatRelativeTime(st.last) + '</span>' : '') +
+    '</span>';
+}
 function renderCard(ver){
   var badge = BADGE_MAP[ver.type] || BADGE_MAP.legacy;
   var extra = ver.recommendTag ? (' <span class="card-recommend-tag">' + escapeHtml2(ver.recommendTag) + '</span>') : '';
+  var statusTag = ver.status === 'stopped' ? ' <span class="card-status-stopped">已停更</span>' : '';
   var detailHtml = renderHighlightedDetail(ver.detail);
 
   // v1.5.1: 部分高版本测试版存在「无皮肤无法进入主页」的 bug，提供官方默认皮肤下载按钮（与 MCJS 官网同步）
@@ -393,16 +503,18 @@ function renderCard(ver){
     ? ('<a class="card-skin-btn" href="' + escapeHtml2(ver.tempSkin) + '" download="steve.png" title="下载官方默认皮肤 steve.png，进入游戏后在皮肤设置中导入即可">下载临时皮肤</a>')
     : '';
 
-  return '<div class="version-card" role="article" aria-label="' + escapeHtml2(ver.name) + ' 版本卡片" data-type="' + ver.type + '" data-id="' + ver.id + '" data-engine="' + ver.engine + '">' +
+  var faved = isFavorite(ver.id);
+  return '<div class="version-card' + (faved ? ' is-fav' : '') + '" role="article" aria-label="' + escapeHtml2(ver.name) + ' 版本卡片" data-type="' + ver.type + '" data-id="' + ver.id + '" data-engine="' + ver.engine + '">' +
     '<div class="card-badges">' +
-      '<span class="card-badge ' + badge.cls + '">' + badge.text + '</span>' + extra +
+      '<span class="card-badge ' + badge.cls + '">' + badge.text + '</span>' + extra + statusTag +
+      '<button class="card-fav-btn' + (faved ? ' on' : '') + '" data-fav="' + ver.id + '" title="' + (faved ? '取消收藏' : '收藏版本') + '" aria-label="收藏" aria-pressed="' + faved + '">' + (faved ? '★' : '☆') + '</button>' +
     '</div>' +
     '<div class="card-title">' + escapeHtml2(ver.name) + '</div>' +
     '<div class="card-meta">' + escapeHtml2(ver.version) + '</div>' +
     '<div class="card-meta card-author">原作者: ' + escapeHtml2(ver.author) + '</div>' +
     '<div class="card-detail">' + detailHtml + '</div>' +
     '<div class="card-footer">' +
-      '<span class="card-size">' + ver.size + '</span>' +
+      renderPlayMeta(ver) +
       '<div class="card-actions">' +
         skinBtn +
         '<button class="card-launch-btn" data-id="' + ver.id + '" aria-label="启动 ' + escapeHtml2(ver.name) + '">开始游戏</button>' +
@@ -415,8 +527,13 @@ function matchSearch(ver, q){
   if(!q) return true;
   if(ver.name.toLowerCase().indexOf(q) !== -1) return true;
   if(ver.version.toLowerCase().indexOf(q) !== -1) return true;
+  if(ver.id && String(ver.id).toLowerCase().indexOf(q) !== -1) return true;
   if(ver.author && ver.author.toLowerCase().indexOf(q) !== -1) return true;
+  if(ver.translator && ver.translator.toLowerCase().indexOf(q) !== -1) return true;
   if(ver.engine && ver.engine.toLowerCase().indexOf(q) !== -1) return true;
+  if(ver.lang && ver.lang.join(',').toLowerCase().indexOf(q) !== -1) return true;
+  if(ver.features && ver.features.join(',').toLowerCase().indexOf(q) !== -1) return true;
+  if(ver.description && ver.description.toLowerCase().indexOf(q) !== -1) return true;
   return false;
 }
 
@@ -478,7 +595,13 @@ function renderGrid(){
     GROUPS.forEach(function(group){
       var matched = versions.filter(function(ver){
         if(!group.typeMatch(ver)) return false;
+        if(!passesFilter(ver)) return false;
         return matchSearch(ver, q);
+      });
+      matched = matched.slice().sort(function(a,b){
+        var fa = isFavorite(a.id) ? 0 : 1;
+        var fb = isFavorite(b.id) ? 0 : 1;
+        return fa - fb;
       });
       if(matched.length === 0) return;
       totalShown += matched.length;
@@ -490,15 +613,60 @@ function renderGrid(){
         '<div class="version-grid">' + matched.map(renderCard).join('') + '</div>' +
       '</section>';
     });
-  
+
     if(totalShown === 0){
-      html = '<div class="empty-state"><p>没有找到匹配的版本</p><p style="font-size:0.78rem;margin-top:6px;opacity:0.7;">请尝试其他搜索关键词</p></div>';
+      var filtering = (q || activeFilter !== 'all');
+      html = '<div class="empty-state"><p>没有找到匹配的版本</p><p style="font-size:0.78rem;margin-top:6px;opacity:0.7;">请尝试其他搜索关键词</p>' +
+        (filtering ? '<button class="btn btn-primary" id="clearAllFilterBtn" style="margin-top:12px;"><span>清除筛选</span></button>' : '') +
+      '</div>';
     }
     grid.innerHTML = html;
+    syncFilterBarState();
+    var clearBtn = document.getElementById('clearAllFilterBtn');
+    if(clearBtn){
+      clearBtn.addEventListener('click', function(){
+        clearSearch();
+        activeFilter = 'all';
+        renderGrid();
+      });
+    }
     console.log('[MCJS] renderGrid: rendered', totalShown, 'versions');
   } catch(e) {
     console.error('[MCJS] renderGrid error:', e);
     try { grid.innerHTML = '<div class="empty-state"><p>渲染版本列表出错: ' + escapeHtml2(e.message) + '</p></div>'; } catch(_){}
+  }
+}
+
+/* ========== v1.6 快速筛选栏 ========== */
+var QUICK_FILTERS = [
+  {key:'all', label:'全部'},
+  {key:'fav', label:'收藏'},
+  {key:'wasm', label:'WASM'},
+  {key:'js', label:'JS'},
+  {key:'online', label:'可联机'}
+];
+function buildQuickFilterBar(){
+  var bar = document.getElementById('quickFilterBar');
+  if(!bar) return;
+  bar.innerHTML = QUICK_FILTERS.map(function(f){
+    return '<button class="quick-filter-btn' + (f.key===activeFilter?' active':'') + '" data-filter="' + f.key + '" aria-pressed="' + (f.key===activeFilter) + '">' + f.label + '</button>';
+  }).join('');
+  bar.addEventListener('click', function(e){
+    var b = e.target.closest('.quick-filter-btn');
+    if(!b) return;
+    activeFilter = b.getAttribute('data-filter');
+    if(sound) sound.click();
+    renderGrid();
+  });
+}
+function syncFilterBarState(){
+  var bar = document.getElementById('quickFilterBar');
+  if(!bar) return;
+  var btns = bar.querySelectorAll('.quick-filter-btn');
+  for(var i=0;i<btns.length;i++){
+    var on = btns[i].getAttribute('data-filter') === activeFilter;
+    btns[i].classList.toggle('active', on);
+    btns[i].setAttribute('aria-pressed', on);
   }
 }
 
@@ -564,6 +732,17 @@ function checkWasmSupport() {
 
 /* ========== Launch System ========== */
 grid.addEventListener('click', function(e){
+  // 点击收藏按钮：切换收藏，不启动
+  var favBtn = e.target.closest('.card-fav-btn');
+  if(favBtn){
+    var fid = favBtn.getAttribute('data-fav');
+    toggleFavorite(fid);
+    if(sound) sound.click();
+    renderGrid();
+    return;
+  }
+  // 点击卡片内的链接(如下载临时皮肤)时只执行链接自身行为，不触发启动
+  if(e.target.closest('a')) return;
   var btn = e.target.closest('.card-launch-btn');
   var card = e.target.closest('.version-card');
   var target = btn || card;
@@ -749,48 +928,62 @@ function startGameLaunch(ver, autoMode){
       launchProgress.style.width = Math.min(pct, 100) + '%';
     } catch(e){}
   };
-  window.MCJS_GAME.launch(ver,
-    function(text, pct){
-      try{
-        launchText.textContent = text;
-        launchProgress.style.width = Math.min(pct, 100) + '%';
-      } catch(e){}
-    },
-    function(){
-      isLaunching = false;
-      saveSessionState();
-      setTimeout(function(){
-        if(launchContent) launchContent.style.display = 'none';
-        if(gameToolbar) gameToolbar.style.display = 'flex';
-      }, 400);
-      try { startDebugOverlay(ver); } catch(e) {}
-    },
-    function(err){
-      isLaunching = false;
-      if(sound) sound.error();
-      try{
-        launchText.textContent = '启动失败';
-        launchDetail.textContent = err || '请检查网络连接后重试';
-        launchProgress.style.width = '0%';
-        var cancelBtn = document.getElementById('launchCancelBtn');
-        if(cancelBtn) cancelBtn.style.display = 'none';
-        var oldRetry = launchContent.querySelector('.launch-retry-btn');
-        if(oldRetry) oldRetry.remove();
-        var retryBtn = document.createElement('button');
-        retryBtn.className = 'launch-cancel-btn launch-retry-btn';
-        retryBtn.textContent = '重试';
-        retryBtn.style.marginTop = '12px';
-        retryBtn.onclick = function(){
-          retryBtn.remove();
-          var cancelBtn2 = document.getElementById('launchCancelBtn');
-          if(cancelBtn2) cancelBtn2.style.display = 'inline-block';
-          startGameLaunch(ver);
-        };
-        launchContent.appendChild(retryBtn);
-      } catch(e){}
-    },
-    launchAuto
-  );
+  try {
+    window.MCJS_GAME.launch(ver,
+      function(text, pct){
+        try{
+          launchText.textContent = text;
+          launchProgress.style.width = Math.min(pct, 100) + '%';
+        } catch(e){}
+      },
+      function(){
+        isLaunching = false;
+        saveSessionState();
+        try { playStart(ver.id); } catch(e){}
+        setTimeout(function(){
+          if(launchContent) launchContent.style.display = 'none';
+          if(gameToolbar) gameToolbar.style.display = 'flex';
+        }, 400);
+        try { startDebugOverlay(ver); } catch(e) {}
+      },
+      function(err){
+        isLaunching = false;
+        if(sound) sound.error();
+        try{
+          launchText.textContent = '启动失败';
+          launchDetail.textContent = err || '请检查网络连接后重试';
+          launchProgress.style.width = '0%';
+          var cancelBtn = document.getElementById('launchCancelBtn');
+          if(cancelBtn) cancelBtn.style.display = 'none';
+          var oldRetry = launchContent.querySelector('.launch-retry-btn');
+          if(oldRetry) oldRetry.remove();
+          var retryBtn = document.createElement('button');
+          retryBtn.className = 'launch-cancel-btn launch-retry-btn';
+          retryBtn.textContent = '重试';
+          retryBtn.style.marginTop = '12px';
+          retryBtn.onclick = function(){
+            retryBtn.remove();
+            var cancelBtn2 = document.getElementById('launchCancelBtn');
+            if(cancelBtn2) cancelBtn2.style.display = 'inline-block';
+            startGameLaunch(ver);
+          };
+          launchContent.appendChild(retryBtn);
+        } catch(e){}
+      },
+      launchAuto
+    );
+  } catch(e) {
+    console.error('[MCJS] launchGame call error:', e);
+    isLaunching = false;
+    if(sound) sound.error();
+    try {
+      launchText.textContent = '启动失败';
+      launchDetail.textContent = (e && e.message) ? e.message : '启动过程中发生错误';
+      launchProgress.style.width = '0%';
+      var cancelBtnE = document.getElementById('launchCancelBtn');
+      if(cancelBtnE) cancelBtnE.style.display = 'none';
+    } catch(_){}
+  }
 }
 
 function launchInPopup(ver){
@@ -863,6 +1056,7 @@ function buildPopupHTML(ver){
     '        function(){\n' +
     '          var loader = document.getElementById("popupLoader");\n' +
     '          if(loader) setTimeout(function(){ loader.classList.add("hidden"); }, 500);\n' +
+    '          try { var k="mcjs_popup_start"; localStorage.setItem(k, JSON.stringify({id:version.id,t:Date.now()})); } catch(e){}\n' +
     '          if(window.MCJS_SETTINGS && window.MCJS_SETTINGS.fullscreenLaunch){\n' +
     '            var fsDone=false;\n' +
     '            function doFs(){\n' +
@@ -891,6 +1085,21 @@ function buildPopupHTML(ver){
     '  } catch(e) {\n' +
     '    showError(e.message || "启动异常");\n' +
     '  }\n' +
+    '  window.addEventListener("beforeunload", function(){\n' +
+    '    try {\n' +
+    '      var raw = localStorage.getItem("mcjs_popup_start");\n' +
+    '      if(!raw) return;\n' +
+    '      var info = JSON.parse(raw);\n' +
+    '      localStorage.removeItem("mcjs_popup_start");\n' +
+    '      var secs = Math.floor((Date.now()-info.t)/1000);\n' +
+    '      if(secs < 1) return;\n' +
+    '      var sk="mcjs_play_stats", o={};\n' +
+    '      try { o = JSON.parse(localStorage.getItem(sk)||"{}") || {}; } catch(e){}\n' +
+    '      if(!o[info.id]) o[info.id]={count:0,seconds:0,last:0};\n' +
+    '      o[info.id].count+=1; o[info.id].seconds+=secs; o[info.id].last=Date.now();\n' +
+    '      localStorage.setItem(sk, JSON.stringify(o));\n' +
+    '    } catch(e){}\n' +
+    '  });\n' +
     '})();\n' +
     '<\/script>\n' +
     '</body>\n</html>';
@@ -931,6 +1140,7 @@ function startDebugOverlay(ver) {
 function cancelCurrentLaunch(){
   console.log('[MCJS] Cancelling launch...');
   stopDebugOverlay();
+  try { playEnd(); } catch(e){}
   if (window.MCJS_GAME && window.MCJS_GAME.cancel) {
     window.MCJS_GAME.cancel();
   }
@@ -955,6 +1165,7 @@ function cancelCurrentLaunch(){
 document.getElementById('gameCloseBtn').addEventListener('click', function(){
   if(sound) sound.close();
   stopDebugOverlay();
+  try { playEnd(); } catch(e){}
   if (window.MCJS_GAME) window.MCJS_GAME.close();
   gameOverlay.classList.remove('active');
   if(launchContent) {
@@ -1264,9 +1475,11 @@ function buildAboutPane() {
     stAction('copyBrowserInfoBtn', '复制环境信息')
   ) + stGroup('关于 MCJS Launcher',
     '<div class="settings-info-card">' +
-      '<div class="info-row"><span>启动器版本</span><strong>v1.5.1</strong></div>' +
+      '<div class="info-row"><span>启动器版本</span><strong>v1.6.0</strong></div>' +
       '<div class="info-row"><span>项目性质</span><strong>社区启动器</strong></div>' +
       '<div class="info-row"><span>游戏内核</span><strong>Eaglercraft</strong></div>' +
+      '<div class="info-row"><span>累计游玩</span><strong id="aboutTotalPlay">' + formatPlayDuration(totalPlaySeconds()) + '</strong></div>' +
+      '<div class="info-row"><span>游玩版本数</span><strong>' + Object.keys(playStats).length + '</strong></div>' +
     '</div>' +
     '<div class="settings-btn-row">' +
       stAction('openHelpBtn', '打开帮助中心') +
@@ -2169,7 +2382,7 @@ function getLatestAnnouncement() {
   if (window.MCJS_GET_LATEST_ANNOUNCEMENT) {
     try { return window.MCJS_GET_LATEST_ANNOUNCEMENT(); } catch (e) {}
   }
-  return { version: 'v1.5.1', date: '', title: '更新公告', items: [] };
+  return { version: 'v1.6.0', date: '', title: '更新公告', items: [] };
 }
 
 function getAllAnnouncements() {
@@ -2422,6 +2635,7 @@ function safeRun(fn, label){
   };
   
   function bootUI(){
+    safeRun(buildQuickFilterBar, 'buildQuickFilterBar');
     safeRun(renderGrid, 'renderGrid');
     safeRun(function(){ attachHoverSound(document); }, 'attachHoverSound');
     safeRun(initFAQAccordion, 'initFAQAccordion');
