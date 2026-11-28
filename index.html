@@ -1,648 +1,223 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1.0,user-scalable=no" />
-  <title>MCJS Launcher — Eaglercraft 全版本启动器 v1.6.0</title>
-  <meta name="description" content="MCJS 镜像站启动器 · 全版本网页版 Minecraft，本地运行，无需跳转 · 内置插件市场" />
-  <link rel="stylesheet" href="css/style.css" />
+  <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0" />
+  <title>MCJS Launcher — 网页版 MC 多版本启动器 · 镜像站</title>
+  <meta name="description" content="在浏览器里玩 MC。收录 Eaglercraft / MCJS 全部在列版本，含中文翻译、触屏、远程联机，支持本地内嵌启动。" />
+  <meta name="keywords" content="WebMC, MCJS, eaglercraft, eaglercraftx, minecraft" />
+  <meta name="theme-color" content="#22a84a" />
+  <meta property="og:title" content="MCJS Launcher — 网页版 MC 多版本启动器" />
+  <meta property="og:description" content="在浏览器里玩 MC" />
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
-  <meta name="theme-color" content="#f0f2f5" />
-  <link rel="preconnect" href="https://play.mcjs.cc" crossorigin />
-  <link rel="dns-prefetch" href="https://mcjslink.144449.xyz" />
-  <link rel="dns-prefetch" href="https://enchantment-niko.github.io" />
-  <link rel="preload" href="css/style.css" as="style" />
-  <link rel="preload" href="js/versions.js" as="script" />
+  <link rel="stylesheet" href="css/mcjs.css" />
+  <link rel="dns-prefetch" href="//mcjs.144449.xyz" />
+  <link rel="dns-prefetch" href="//mcjs-beta.144449.xyz" />
+  <link rel="dns-prefetch" href="//1.mcjslink.144449.xyz" />
+  <link rel="dns-prefetch" href="//mcjs-r2.pages.dev" />
 </head>
+
 <body>
-  <!-- 背景层 -->
-  <div class="bg-layer bg-image"></div>
-  <div class="bg-layer bg-overlay"></div>
-  <div class="bg-layer bg-grid"></div>
-
-  <!-- WASM 兼容性提示 -->
-  <div id="wasmWarning" class="wasm-warning" style="display:none" role="alert">
-    <div class="wasm-warning-content">
-      <strong>兼容性回退模式</strong>
-      <span id="wasmWarningText">您的浏览器不支持 WebAssembly，可前往插件市场安装 WASM Polyfill 插件以获得兼容支持</span>
-      <button class="wasm-warning-action" id="wasmWarningAction">前往插件市场</button>
-      <button class="wasm-warning-close" id="wasmWarningClose" aria-label="关闭">&times;</button>
-    </div>
-  </div>
-
-  <!-- OS 兼容性检测 -->
-  <div id="osGate" class="os-gate" style="display:none" role="alertdialog" aria-modal="true">
-    <div class="os-gate-backdrop"></div>
-    <div class="os-gate-card">
-      <div class="os-gate-icon">
-        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="10"/>
-          <line x1="12" y1="8" x2="12" y2="12"/>
-          <line x1="12" y1="16" x2="12.01" y2="16"/>
-        </svg>
-      </div>
-      <h2 class="os-gate-title">系统兼容性提示</h2>
-      <p class="os-gate-os" id="osGateOs">检测到您的操作系统：未知</p>
-      <p class="os-gate-msg">您的系统<strong>并未得到官方支持</strong>，可能会遇到以下问题：</p>
-      <ul class="os-gate-list">
-        <li>游戏可能无法启动、闪退或失去响应</li>
-        <li>WASM 版本性能可能显著降低，将启用 JS 兼容模式</li>
-        <li>存档、多人联机等功能可能部分失效</li>
-        <li>官方仅对 Windows / macOS / Android / iOS 平台进行测试</li>
-      </ul>
-      <p class="os-gate-ask">是否仍要继续访问？</p>
-      <div class="os-gate-actions">
-        <button class="os-gate-btn os-gate-btn-secondary" id="osGateLeave" type="button">放弃访问</button>
-        <button class="os-gate-btn os-gate-btn-primary" id="osGateContinue" type="button">仍然继续</button>
-      </div>
-      <p class="os-gate-hint">提示：您可以在设置中重置此提示</p>
-    </div>
-  </div>
-
-  <noscript>
-    <div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#f0f2f5;color:#1a1d26;font-family:sans-serif;padding:20px;text-align:center;z-index:9999;">请启用 JavaScript 以使用 MCJS Launcher。</div>
-  </noscript>
-
-  <div id="app">
-    <!-- 顶栏 -->
-    <header class="header">
-      <div class="header-inner">
-        <div class="logo">
-          <div class="logo-icon">
-            <svg width="32" height="32" viewBox="0 0 40 40" fill="none">
-              <defs>
-                <linearGradient id="logoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#22c55e"/>
-                  <stop offset="100%" stop-color="#16a34a"/>
-                </linearGradient>
-                <linearGradient id="logoBg" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#1a1d26"/>
-                  <stop offset="100%" stop-color="#0f1117"/>
-                </linearGradient>
-              </defs>
-              <rect x="2" y="2" width="36" height="36" rx="8" fill="url(#logoBg)"/>
-              <rect x="2" y="2" width="36" height="36" rx="8" fill="none" stroke="#22c55e" stroke-width="1" opacity="0.3"/>
-              <rect x="8" y="8" width="7" height="7" rx="1" fill="url(#logoGrad)"/>
-              <rect x="17" y="8" width="7" height="7" rx="1" fill="url(#logoGrad)" opacity="0.85"/>
-              <rect x="26" y="8" width="7" height="7" rx="1" fill="url(#logoGrad)" opacity="0.7"/>
-              <rect x="8" y="17" width="7" height="7" rx="1" fill="url(#logoGrad)" opacity="0.8"/>
-              <rect x="17" y="17" width="7" height="7" rx="1" fill="url(#logoGrad)"/>
-              <rect x="26" y="17" width="7" height="7" rx="1" fill="url(#logoGrad)" opacity="0.6"/>
-              <rect x="8" y="26" width="7" height="7" rx="1" fill="url(#logoGrad)" opacity="0.5"/>
-              <rect x="17" y="26" width="7" height="7" rx="1" fill="url(#logoGrad)" opacity="0.7"/>
-              <rect x="26" y="26" width="7" height="7" rx="1" fill="url(#logoGrad)" opacity="0.4"/>
-            </svg>
-          </div>
-          <div class="logo-text">
-            <span class="logo-title">MCJS Launcher</span>
-            <span class="subtitle">Eaglercraft 全版本启动器 · v1.6.0</span>
-          </div>
-        </div>
-        <div class="header-actions">
-          <button class="header-btn" id="pluginMarketBtn" title="插件市场" aria-label="插件市场">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 2L2 7l10 5 10-5-10-5z"/>
-              <path d="M2 17l10 5 10-5"/>
-              <path d="M2 12l10 5 10-5"/>
-            </svg>
-            <span class="header-btn-label">插件</span>
-          </button>
-          <button class="header-btn" id="pluginEditorBtn" title="插件编写器" aria-label="插件编写器">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="16 18 22 12 16 6"/>
-              <polyline points="8 6 2 12 8 18"/>
-            </svg>
-            <span class="header-btn-label">编写</span>
-          </button>
-          <button class="header-btn" id="settingsBtn" title="设置 (Ctrl+,)" aria-label="设置">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="3"/>
-              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-            </svg>
-            <span class="header-btn-label">设置</span>
-          </button>
-          <button class="header-btn" id="helpBtn" title="帮助 (Ctrl+?)" aria-label="帮助">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="10"/>
-              <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
-              <line x1="12" y1="17" x2="12.01" y2="17"/>
-            </svg>
-            <span class="header-btn-label">帮助</span>
-          </button>
-        </div>
-      </div>
-    </header>
-
-    <!-- Hero + 搜索框 -->
+  <div class="wrap">
     <section class="hero">
-      <div class="hero-left">
-        <h1 class="hero-title">MCJS Launcher</h1>
-        <p class="hero-subtitle">Eaglercraft 全版本启动器 · 网页版 Minecraft 镜像</p>
-        <h2 class="hero-headline">无需下载，直接在浏览器中畅玩 Minecraft</h2>
-        <p class="hero-subhead">Eaglercraft 简体中文优化版本<br />最全面的 Eaglercraft 版本整合平台 · 现已支持插件扩展</p>
-        <p class="hero-tags">
-          <span>完全免费</span><i>|</i><span>无广告干扰</span><i>|</i>
-          <span>全平台兼容</span><i>|</i><span>多版本支持</span><i>|</i><span>插件市场</span>
-        </p>
-        <p class="hero-tags hero-tags-muted">
-          <span>材质包</span><i>|</i><span>光影包</span><i>|</i>
-          <span>模组整合</span><i>|</i><span>免费远程联机</span><i>|</i><span>自写插件</span>
-        </p>
-        <div class="hero-cta">
-          <button class="hero-cta-btn primary" id="openPluginMarket">浏览插件市场</button>
-          <button class="hero-cta-btn" id="openPluginDocs">查看插件开发文档</button>
-        </div>
+      <h1>MCJS</h1>
+      <div class="ribbon-wrap"><div class="ribbon">四周年</div></div>
+      <h3>MC in JavaScript — MCJS</h3>
+      <h2>无需下载，直接在浏览器里玩 MC ！</h2>
+      <h3>网页版 MC 中文整合网站 TOP1</h3>
+      <h4>致力于网页版 MC 中文翻译优化</h4>
+      <h4>收集所有 Eaglercraft 主流版本</h4>
+      <p>免费 | 无广告 | 无需下载 | 多设备支持 | 中文优化<br />
+        多版本 | 材质包 | 光影包 | 模组整合包 | 远程联机<br />
+        <strong>认准 <a href="https://mcjs.link" rel="noopener">MCJS.Link</a> ，拒绝假冒网站！</strong>
+        <a href="#faq">正版声明</a>
+      </p>
+      <p style="font-size:12px;">本页为社区自建镜像启动器，非 MCJS 官方站点，仅提供与本页同源的启动封装。</p>
+    </section>
+
+    <br />
+
+    <main class="grid" id="versionGrid" aria-label="版本列表">
+      <noscript>
+        <p style="grid-column:1/-1;">请启用 JavaScript 以加载版本列表。</p>
+      </noscript>
+    </main>
+
+    <hr />
+    <p class="pp" style="margin-bottom:22px;">为什么选择 MCJS ?</p>
+
+    <section class="why">
+      <div class="item">
+        <div class="ico">🆓</div>
+        <h4>免费且无广告</h4>
+        <p>永远完全免费，没有烦人的弹窗，只为给您最佳的游戏体验</p>
       </div>
-      <div class="hero-right">
-        <div class="search-box">
-          <input type="text" id="searchInput" placeholder="搜索版本…" aria-label="搜索版本" />
-          <button id="searchClearBtn" class="search-clear-btn" aria-label="清空搜索" style="display:none;" type="button">&times;</button>
-        </div>
+      <div class="item">
+        <div class="ico">⬇️</div>
+        <h4>无需下载</h4>
+        <p>无需下载或安装，直接在浏览器里玩，文件体积小不耗流量</p>
+      </div>
+      <div class="item">
+        <div class="ico">🌏</div>
+        <h4>中文优化</h4>
+        <p>拥有完成度最高的中文翻译，相比只有英文的原版更易于使用</p>
+      </div>
+      <div class="item">
+        <div class="ico">🎮</div>
+        <h4>多个版本</h4>
+        <p>提供多个游戏版本，可以任意选择，涵盖从远古版到最新版</p>
+      </div>
+      <div class="item">
+        <div class="ico">👥</div>
+        <h4>多人游戏</h4>
+        <p>支持局域网联机，提供免费远程联机服务，与朋友一起联机游戏</p>
       </div>
     </section>
 
-    <!-- 主内容 -->
-    <main class="main">
-      <div id="quickFilterBar" class="quick-filter-bar" role="group" aria-label="版本快速筛选"></div>
-      <div class="version-sections" id="versionSections">
-        <!-- 加载骨架屏 -->
-        <div id="loadingSkeleton" class="loading-skeleton">
-          <div class="skeleton-group">
-            <div class="skeleton-header"></div>
-            <div class="skeleton-grid">
-              <div class="skeleton-card"></div>
-              <div class="skeleton-card"></div>
-              <div class="skeleton-card"></div>
-              <div class="skeleton-card"></div>
-            </div>
-          </div>
-          <div class="skeleton-group">
-            <div class="skeleton-header"></div>
-            <div class="skeleton-grid">
-              <div class="skeleton-card"></div>
-              <div class="skeleton-card"></div>
-              <div class="skeleton-card"></div>
-              <div class="skeleton-card"></div>
-            </div>
-          </div>
-        </div>
-      </div>
+    <section class="doc" id="announcement">
+      <h3>MCJS 介绍</h3>
+      <p>在一台临时的电脑上想快速体验 MC ？打开 <a href="https://mcjs.link" rel="noopener">MCJS.Link</a>，不用下载 Java/启动器/客户端，不需要繁琐的配置操作，打开网页就能玩！<br />
+        <strong>MCJS 的名字：</strong>MCJS，即 MC in JavaScript，代表用 JavaScript 运行的 WebMC。<br />
+        <strong>MCJS 的历史：</strong>2022 年，Eaglercraft 发布，不同于其他“自制”的网页版 MC，Eaglercraft 是第一个最接近于原版的网页版 MC。Eaglercraft
+        刚发布时热度很高，很多苦恼于 Java MC 安装繁琐的玩家开始关注到这个网页版 MC，但是最初的 Eaglercraft 只有英文版，没有中文翻译，对于国内玩家来说不太友好。于是，我们启动了 MCJS
+        项目，来填补 Eaglercraft 没有中文支持的空白，我们对原版 Eaglercraft 一行一行翻译，实现了最完整的网页版 MC 中文版。当年的很多托管 Eaglercraft 的网站，网页上满屏都是广告，并且加载缓慢。而 MCJS
+        不同，为了给玩家一个最好的体验，我们放弃了收益，而是选择做一个完全公益的网站，MCJS 承诺：永远免费且无广告。正因为此，越来越多的玩家开始选择 MCJS，MCJS 从最初的 1.8.8JS
+        时代一直坚持运营到了现在的高版本 WASM 时代，我们一直坚持首发新版的中文翻译。MCJS 逐渐成为了众多 Eaglercraft 汉化项目中汉化最好的，同时也成为了所有主流 Eaglercraft
+        版本的最全整合中文网站。（注：MCJS 仅为 Eaglercraft 开源项目的中文汉化分支，非原作者，与 Eaglercraft 官方没有从属关系，游戏反馈请找原作者。）</p>
 
-      <!-- 已安装插件面板 -->
-      <section class="installed-plugins-section" id="installedPluginsSection" style="display:none;">
-        <header class="section-header">
-          <h2>已启用的插件</h2>
-          <span class="section-sub" id="installedPluginsCount">0 个插件</span>
-          <button class="section-link" id="managePluginsBtn">管理 →</button>
-        </header>
-        <div class="installed-plugins-list" id="installedPluginsList"></div>
-      </section>
+      <h3>Eaglercraft 介绍</h3>
+      <p>Eaglercraft 是由 Eaglercraft 开发团队制作的在 Javascript 上运行的网页版 MC，基于 MCJE。使用 TeaVM 和 OpenGL 模拟器来运行与浏览器完全兼容的 Java 虚拟机。Eaglercraft
+        是众多网页版 MC 开源项目中完成度最高的，支持 MC 的几乎全部特性。<br />
+        <strong>JS 和 WASM 版区别：</strong>传统的 JS 版 Eaglercraft 可以在大多数设备上运行，运行稳定但是性能受限。而 WASM
+        是一种较新的技术，可提供更好的性能（更高的帧数，更少的延迟），但需要电脑端的最新 Chrome 浏览器才能支持（部分移动设备现在也支持了）。如果您的浏览器支持它，WASM 版是最推荐的选择。所有高版本强制使用 WASM。</p>
 
-      <!-- FAQ -->
-      <section class="faq-section">
-        <h2>常见问题</h2>
-        <div class="faq-item">
-          <div class="faq-question">游戏打不开、卡死或崩溃怎么办？</div>
-          <div class="faq-answer">请使用最新版 <span class="hl">Google Chrome</span> 浏览器。推荐使用 WASM 版本以获得最佳性能。设备建议使用性能较好的电脑。前往 <span class="hl">插件市场</span> 安装「JSPI 兼容」「WASM 增强」等插件可大幅提升兼容性。</div>
-        </div>
-        <div class="faq-item">
-          <div class="faq-question">游戏存档会丢失吗？</div>
-          <div class="faq-answer">本站使用 <span class="hl">IndexedDB 隔离存储</span>，每个版本的存档独立保存。但由于浏览器缓存限制，存档可能被自动清理。<span class="hl">建议定期手动备份存档</span>。</div>
-        </div>
-        <div class="faq-item">
-          <div class="faq-question">插件市场是什么？如何使用？</div>
-          <div class="faq-answer">插件市场是 MCJS v1.4 新增的功能中心。所有兼容性增强、注入代码、性能优化均通过 <span class="hl">插件</span> 实现。你可以从市场安装官方插件，或自己编写/导入第三方插件。详细文档请见 <span class="hl">插件开发文档</span>。</div>
-        </div>
-        <div class="faq-item">
-          <div class="faq-question">多人游戏如何联机？</div>
-          <div class="faq-answer">
-            <span class="hl">单机模式</span>：单人游玩，无需网络连接。<br />
-            <span class="hl">局域网联机</span>：同一网络下，房主开启"共享世界"，其他设备在"多人游戏"中自动发现房间。<br />
-            <span class="hl">远程联机</span>：房主开启"共享世界"生成邀请码，其他设备输入邀请码即可直连。
-          </div>
-        </div>
-        <div class="faq-item">
-          <div class="faq-question">手机或平板能玩吗？</div>
-          <div class="faq-answer"><span class="hl">仅 1.8.8 版本</span> 支持移动触屏设备。其他版本仅支持电脑端操作。</div>
-        </div>
-        <div class="faq-item">
-          <div class="faq-question">新版本（1.16.5 / 1.21.11 / 26.1.2）稳定吗？</div>
-          <div class="faq-answer">这些是 <span class="warn">非常早期的测试版本</span>，稳定性不足且存在较多缺陷。高版本对设备性能要求较高，<span class="warn">仅 WASM 版本可用</span>，建议在高性能设备上运行。</div>
-        </div>
-      </section>
-    </main>
+      <h3>Credits</h3>
+      <p>
+        <a href="https://mcjs.link" rel="noopener">MCJS</a> — 翻译 1.5, 1.8, 1.12 版本；主站；镜像站 1-17, H1-H2；MCJS Relay 中继服务器<br />
+        <a href="https://enchantment-niko.github.io" rel="noopener">Enchantment-Niko</a> — 翻译 1.13-26.3 版本；源站 R2
+      </p>
+      <p style="font-style:italic;">欢迎向我们提供更多镜像站(CDN)/投稿更多汉化客户端，详情请看后面</p>
+    </section>
 
-    <footer class="footer">
-      <p>MCJS Launcher 是基于 Eaglercraft 的社区启动器 · v1.6.0 内置插件市场</p>
-      <p>游戏文件来源于公共 CDN 镜像，与 Minecraft、Mojang 无任何从属关系</p>
+    <section class="doc" id="faq">
+      <h3>常见问题（FAQ）</h3>
+      <p class="small"><strong>问1：</strong>正版官网网址</p>
+      <p style="font-size:larger;color:brown;font-weight:bold;"><u>https://mcjs.link</u> 是 MCJS 唯一官方网站</p>
+      <p style="color:brown;font-weight:bold;">MCJS 的官方授权域名如下：<br />
+        <i>mcjs.link — 本网站，目前唯一 MCJS 官方网站<br />
+          mcjs.cc — 官网旧网址，访问会跳转至本站 mcjs.link，即证明本站是唯一官方网站<br />
+          mc.js.cool — 官网旧网址，访问会跳转至本站 mcjs.link，即证明本站是唯一官方网站<br />
+          144449.xyz — 本站 CDN 资源，访问会镜像本站 mcjs.link，即证明本站是唯一官方网站<br />
+          mcjs-r2.pages.dev — 合作伙伴官方镜像站，站内有正版声明，即证明本站是唯一官方网站</i><br />
+        除此列表之外的任何域名均为未经授权的盗版网站</p>
+      <p>如何预防被诈骗：不要从任何搜索引擎搜索 MCJS，而是直接在浏览器地址栏输入 mcjs.link（本站的网址简短好记请不要记错了），谨防搜索引擎给出的假冒网站结果。如果浏览器地址栏显示域名非官方，请立刻退出，防止上当受骗。</p>
+
+      <p class="small"><strong>问2：</strong>以前的网站被劫持到“反诈”页面</p>
+      <p><strong>声明：MCJS 绝对不是诈骗网站！</strong>本页面是纯静态 HTML 网站，不会收集或上传任何的用户信息，MCJS 严格遵守您所在地的法律法规，MCJS 上不会有任何的诈骗等违规内容，MCJS
+        永久免费不会向您收费。<br />旧网站无法访问的原因是部分用户滥用平台服务且被人恶意举报导致被运营商 DNS 劫持而无法访问。<br />
+        解决方法：切换到一个能用的镜像站，所有镜像站内容相同，可以跨镜像站联机。</p>
+
+      <p class="small"><strong>问3：</strong>游戏存档消失</p>
+      <p>MCJS 仅用于在临时的电脑上快速体验 MC（学校机房等），而非是一个长期使用的方案，受浏览器缓存大小限制，存档可能会在任何时候被自动删除（浏览器行为，MCJS 无法干预，MCJS 只是纯静态 HTML
+        网站，无法获取您的任何内容）。对于长期游玩同一存档的用户，请偶尔备份存档，或在使用环境从临时设备转移到长期设备时，将存档导出至正版客户端使用。</p>
+
+      <p class="small"><strong>问4：</strong>游戏打不开/卡顿/崩溃</p>
+      <p>浏览器请使用最新的 Google Chrome，尽量不要使用其它浏览器。设备最好使用性能较好的电脑，而非手机等移动设备。<br />
+        <strong>如果您的设备性能不佳，请优先选择低版本客户端且选择 WASM 版，游戏版本越低，越流畅。<br />
+          较高版本只推荐用高性能的电脑运行（高版本只有 WASM 版）。</strong></p>
+
+      <p class="small"><strong>问5：</strong>多人游戏联机问题</p>
+      <p>MCJS 支持局域网联机和<strong>远程联机（MCJS 免费公益提供中转服务器）</strong>。<br />
+        启用方法：将首选中继服务器设置为 wss://relay.mcjs.link。<br />
+        若您使用的是 MCJS 官方 1.8.8(WASM) 客户端，MCJS 中继服务器已自带且默认是首选，无需改动。<br />
+        若您使用的是其它客户端，则可能需要手动填写并设置，否则可能将无法联机。<br />
+        <strong>禁止滥用联机服务！</strong>不要大范围公开私有的邀请码，也不要加入未知来源的服务器，联机服务仅用于好友间联机。</p>
+
+      <p class="small"><strong>问6：</strong>手机、平板等移动触屏设备支持</p>
+      <p>网页版 MC 是主要为电脑端设计的，<strong>有且只有 1.8.8 版本和部分其他版本能在移动触屏设备上运行，对于其他版本其他设备不提供任何支持</strong>。如果您有电脑，请优先使用电脑而非移动设备。</p>
+
+      <p class="small"><strong>问7：</strong>更多新版本是否支持</p>
+      <p>MCJS 会第一时间同步更新原作者的更新，后续会继续更新更多版本。<br />
+        <strong>注：测试版不稳定且 bug 多，仅测试体验；高版本对设备性能要求高，故只有 WASM 版，需要高性能的电脑和支持 WASM 的新版 Chrome 浏览器才能流畅运行。</strong></p>
+
+      <p class="small"><strong>问8：</strong>离线游戏文件下载问题</p>
+      <p>MCJS 不停的在更新版本，离线文件会很快过时。为了保证玩家都统一使用最新版本以提升联机兼容性，MCJS 暂不提供离线下载。</p>
+
+      <h3>提出其它问题/提交反馈和建议/投稿更多客户端</h3>
+      <p>MCJS 目前有且只有 Github 这一个官方支持平台，其余任何平台、任何群聊均为非官方。</p>
+      <p><a href="https://github.com/mcjsteam/discuss/issues" rel="noopener" style="font-size:18px;">点击前往 MCJS 官方 Github issues</a></p>
+      <p><strong>多看常见问题，多看往期 issues 回答，再提问！<br />请勿重复提问常见问题，请勿提交与 MCJS 无关的内容。</strong></p>
+
+      <h3>联系我们/合作/推广</h3>
+      <p>向我们的 Github 仓库提交一条 issues，描述清楚您的需求即可。</p>
+
+      <h3>赞助/支持我们</h3>
+      <p>若您想免费支持我们，可以帮我们回复一下一些好解决的 issues；<br />
+        若您想付费支持我们，可以<a href="https://afdian.com/a/mc-js" rel="noopener">赞助我们 1 块钱</a>；<br />
+        若您是云服务提供商，可以为我们提供服务器或 CDN，请提 issues 申请；<br />
+        赞助不强求，是否赞助都不会影响您的游戏体验。</p>
+    </section>
+
+    <section class="doc">
+      <h3>隐私与服务条款</h3>
+      <p>本页面是纯静态 HTML 网站，我们不会收集任何的用户信息，我们不会跟踪您，我们不会将您的数据出售给第三方。同时，您不会将我们的服务用于任何非法或未经授权的目的，您使用我们的服务不会违反任何适用的法律或法规，您已阅读并同意
+        Minecraft EULA 协议。<br />
+        注意 / Notice：本页面只面向简体中文用户开放，对于其它语言的用户，我们不提供支持。<br />
+        This website is only available to Simplified Chinese users. We do not provide support for users of other languages.</p>
+
+      <h3>版权声明</h3>
+      <p>本页面仅整合了从网络上收录的部分开源网页 MC 项目的修改版本，所有资源均来自第三方，所有内容仅供学习参考，不提供付费在线服务。<br />
+        用户在使用本页时，默认用户已购正版 Minecraft，已同意 Minecraft EULA 协议。若不同意许可协议，请退出。<br />
+        本页不用于任何商业用途，不提供离线盗版资源。</p>
+
+      <h3>关于本站</h3>
+      <p id="aboutMirror">本站是社区自建的 MCJS 镜像启动器（仓库 <a href="https://github.com/yast-code426/mcjs" rel="noopener">yast-code426/mcjs</a>），非 MCJS 官方站点，与 MCJS、Mojang、Microsoft
+        均无从属关系。页面版式与版本信息跟随 <a href="https://mcjs.link" rel="noopener">mcjs.link</a> 官方首页同步；游戏文件由官方镜像站提供，本页不托管游戏文件。</p>
+    </section>
+
+    <footer>
+      Copyright © 2022-2026 MCJS. All rights reserved.<br />
+      本站只是 MC 爱好者的开源项目汇聚，与 "Minecraft" 以及 "我的世界" 没有从属关系。<br />
+      版本数据同步时间：<span id="syncTime">—</span> ·
+      <a href="javascript:void(0)" id="clearCacheLink">清除本地游戏缓存</a><br />
+      We are not affiliated with Minecraft, Mojang, or Microsoft. This website is for educational purposes only. We do not host any games on our servers nor do we condone piracy.
     </footer>
   </div>
 
-  <!-- 帮助弹窗 -->
-  <div class="modal-overlay" id="helpModal" style="display:none;">
-    <div class="modal" style="max-width:640px;">
-      <div class="modal-header">
-        <h2>帮助中心</h2>
-        <button class="modal-close" id="helpCloseBtn">&times;</button>
-      </div>
-      <div class="modal-body" style="max-height:70vh; overflow-y:auto; padding:20px 24px;">
-        <div class="help-section">
-          <h3>快速开始</h3>
-          <ul>
-            <li>在首页选择想玩的 Minecraft 版本,点击"启动"按钮</li>
-            <li>首次启动会弹出镜像选择窗口,选择延迟最低的镜像</li>
-            <li>游戏加载完成后,点击画面即可进入游戏</li>
-            <li>全屏启动可在设置中开启,ESC 退出全屏不会退出游戏</li>
-          </ul>
-        </div>
-        <div class="help-section">
-          <h3>版本分类说明</h3>
-          <ul>
-            <li><strong>MCJS 优化版（推荐）</strong> — 经过简体中文优化,支持联机,性能稳定</li>
-            <li><strong>模组整合包</strong> — 内置 Forge 模组,仅 WASM 版可用,仅支持英文</li>
-            <li><strong>最新测试版</strong> — 1.14+ 高版本,不稳定,需高性能电脑</li>
-            <li><strong>第三方客户端</strong> — 社区魔改版,非官方,可能含定制主题</li>
-            <li><strong>经典旧版</strong> — 早期版本搬运,仅供怀旧</li>
-          </ul>
-        </div>
-        <div class="help-section">
-          <h3>JS 与 WASM 的区别</h3>
-          <ul>
-            <li><strong>JS 版</strong> — 传统 JavaScript 版本,兼容性好,文件较大</li>
-            <li><strong>WASM 版</strong> — WebAssembly 编译版,性能更高,文件更小,需现代浏览器</li>
-            <li>如果浏览器支持 WASM,优先选择 WASM 版本</li>
-          </ul>
-        </div>
-        <div class="help-section">
-          <h3>联机方式</h3>
-          <ul>
-            <li><strong>单机</strong> — 所有版本均支持,无需网络</li>
-            <li><strong>局域网联机</strong> — 同一局域网内,1.8.8 和 1.12.2+ 支持</li>
-            <li><strong>远程联机</strong> — 跨网络联机,1.8.8 和 1.12.2+ 支持,需搭建中继服务器</li>
-          </ul>
-        </div>
-        <div class="help-section">
-          <h3>插件系统</h3>
-          <ul>
-            <li>点击顶部"插件"按钮进入插件市场</li>
-            <li>支持安装、启用、禁用、卸载插件</li>
-            <li>点击"编写"按钮可自行编写插件并测试</li>
-            <li>插件可通过钩子注入游戏 HTML、CSS、JS</li>
-          </ul>
-        </div>
-        <div class="help-section">
-          <h3>设置说明</h3>
-          <ul>
-            <li><strong>启动</strong> — 镜像选择、全屏、快速启动等</li>
-            <li><strong>性能</strong> — 内存分配、GPU 偏好、内存优化</li>
-            <li><strong>存储</strong> — 存档隔离、缓存管理</li>
-            <li><strong>外观</strong> — 背景、字体、卡片密度</li>
-            <li><strong>工程调试</strong> — 调试模式、详细日志、禁用缓存、FPS 浮层、测试模式</li>
-            <li><strong>浏览器信息</strong> — 检测并复制浏览器环境信息,用于问题反馈</li>
-          </ul>
-        </div>
-        <div class="help-section">
-          <h3>常见问题</h3>
-          <ul>
-            <li><strong>游戏打不开?</strong> — 尝试更换镜像,关闭全屏启动,或清除缓存</li>
-            <li><strong>游戏卡顿?</strong> — 使用 WASM 版本,调低内存上限,关闭其他标签页</li>
-            <li><strong>插件无法禁用?</strong> — 已在 v1.4 修复,请清除 localStorage 后重试</li>
-            <li><strong>存档丢失?</strong> — 开启存档隔离,定期手动备份</li>
-          </ul>
-        </div>
-        <div class="help-section">
-          <h3>快捷键</h3>
-          <ul>
-            <li><strong>Ctrl + ,</strong> — 打开设置</li>
-            <li><strong>Ctrl + /</strong> — 聚焦搜索框</li>
-            <li><strong>Ctrl + ?</strong> — 打开帮助</li>
-            <li><strong>ESC</strong> — 关闭弹窗</li>
-          </ul>
-        </div>
-      </div>
+  <!-- 选线弹窗 -->
+  <div class="modal-overlay" id="mirrorModal">
+    <div class="modal-window" role="dialog" aria-modal="true" aria-labelledby="mirrorModalTitle">
+      <h3 id="mirrorModalTitle">请选择访问线路</h3>
+      <span>当前选择版本: <span id="modalVersion">version</span></span>
+      <p class="note" id="modalNote"></p>
+      <div id="mirrorButtons"></div>
+      <p style="margin-top:6px;">（点击空白处退出选择）</p>
     </div>
   </div>
 
-  <!-- 更新公告弹窗 -->
-  <div class="modal-overlay" id="announceModal" style="display:none;">
-    <div class="modal modal-announce">
-      <div class="announce-header">
-        <h2>更新公告</h2>
-        <span class="announce-version" id="announceVersionTag">v1.6.0</span>
-      </div>
-      <div class="announce-body" id="announceBody">
-        <div class="announce-content" id="announceContent">
-          <p style="color:var(--text-muted);">正在加载公告…</p>
-        </div>
-        <button class="announce-history-link" id="announceHistoryLink" type="button">查看历代所有公告 →</button>
-      </div>
-      <div class="announce-footer">
-        <span class="announce-timer" id="announceTimer">请阅读 3 秒后可关闭…</span>
-        <div class="announce-actions">
-          <button class="announce-btn announce-btn-today" id="announceCloseToday" disabled>今日不再显示</button>
-          <button class="announce-btn announce-btn-forever" id="announceCloseForever" disabled>永久关闭</button>
-        </div>
+  <!-- 本地启动器 -->
+  <div class="launcher-screen" id="launcherScreen">
+    <div class="launcher-bar">
+      <span class="name" id="launcherVersionName">MCJS Launcher</span>
+      <span id="launcherEngine"></span>
+      <span class="spacer"></span>
+      <button type="button" id="launcherNewTab">新窗口打开</button>
+      <button type="button" id="launcherClose">关闭游戏</button>
+    </div>
+    <div class="launcher-stage">
+      <div class="game-container" id="gameContainer"></div>
+      <div class="launch-panel" id="launchPanel">
+        <div class="launch-title" id="launchText">正在准备启动…</div>
+        <div class="launch-hint" id="launchDetail">首次加载文件较大，请耐心等待</div>
+        <div class="launch-bar"><div class="launch-bar-fill" id="launchProgress"></div></div>
+        <button class="launch-cancel" type="button" id="launchCancel">取消启动</button>
       </div>
     </div>
   </div>
-
-  <!-- 历代公告弹窗 -->
-  <div class="modal-overlay" id="annHistoryModal" style="display:none;">
-    <div class="modal" style="max-width:640px;">
-      <div class="modal-header">
-        <h2>历代更新公告</h2>
-        <button class="modal-close" id="annHistoryClose" aria-label="关闭">&times;</button>
-      </div>
-      <div class="modal-body ann-history-body" id="annHistoryBody" style="max-height:70vh; overflow-y:auto; padding:20px 24px;">
-        <p style="color:var(--text-muted);">正在加载…</p>
-      </div>
-    </div>
-  </div>
-
-  <!-- 镜像选择弹窗 -->
-  <div class="modal-overlay" id="launchModal">
-    <div class="modal modal-download">
-      <div class="modal-header">
-        <h2 id="modalTitle">选择启动镜像</h2>
-        <button class="modal-close" id="modalClose" aria-label="关闭">&times;</button>
-      </div>
-      <div class="modal-body" id="modalBody">
-        <div id="mirrorList"></div>
-        <div id="downloadProgressArea" style="display:none; margin-top:16px;">
-          <div class="download-progress-wrap">
-            <div class="download-progress-bar" id="downloadProgressBar" style="width:0%"></div>
-          </div>
-          <div class="download-stats">
-            <span id="downloadStatusText">正在下载…</span>
-            <span id="downloadSpeedText">0 KB/s</span>
-            <span id="downloadEtaText">--</span>
-          </div>
-          <button class="download-cancel-btn" id="downloadCancelBtn">取消下载</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- 启动失败弹窗 -->
-  <div class="modal-overlay" id="launchFailedModal">
-    <div class="modal" style="max-width:520px;">
-      <div class="modal-header">
-        <h2>启动失败</h2>
-        <button class="modal-close" id="launchFailedClose" aria-label="关闭">&times;</button>
-      </div>
-      <div class="modal-body">
-        <p id="launchFailedMsg" style="margin-bottom:12px;font-size:0.88rem;color:var(--text-secondary);line-height:1.6;"></p>
-        <p style="margin-bottom:8px;font-size:0.8rem;color:var(--text-muted);">您可以手动访问以下链接：</p>
-        <input type="text" id="launchFailedUrl" readonly style="width:100%;padding:8px 12px;border:1px solid var(--border-base);border-radius:8px;font-family:var(--font-mono);font-size:0.78rem;background:var(--bg-detail);color:var(--text-primary);" />
-        <div style="display:flex;gap:8px;margin-top:12px;">
-          <button class="card-launch-btn" id="launchFailedCopy" style="flex:1;">复制链接</button>
-          <button class="card-launch-btn" id="launchFailedOpen" style="flex:1;background:var(--accent-blue);box-shadow:0 2px 8px rgba(59,130,246,0.25);">在新标签页中打开</button>
-        </div>
-        <button class="action-btn" id="launchFailedRetry" style="margin-top:14px;">重试（返回镜像选择）</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- 设置弹窗（站内模态） -->
-  <div class="modal-overlay" id="settingsModal">
-    <div class="modal modal-settings">
-      <div class="modal-header settings-modal-header">
-        <h2>启动器设置</h2>
-        <button class="modal-close" id="settingsCloseBtn" aria-label="关闭">&times;</button>
-      </div>
-      <div class="settings-layout">
-        <nav class="settings-nav" id="settingsNav" aria-label="设置分类">
-          <button class="settings-nav-item active" data-pane="general" type="button">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-            <span>常规</span>
-          </button>
-          <button class="settings-nav-item" data-pane="appearance" type="button">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="10.5" r="2.5"/><circle cx="8.5" cy="7.5" r="2.5"/><circle cx="6.5" cy="12.5" r="2.5"/><path d="M12 22a10 10 0 1 1 0-20 8 8 0 0 1 8 8 10 10 0 0 1-8 12z"/></svg>
-            <span>外观</span>
-          </button>
-          <button class="settings-nav-item" data-pane="performance" type="button">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>
-            <span>性能</span>
-          </button>
-          <button class="settings-nav-item" data-pane="storage" type="button">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 5v14a9 3 0 0 1-18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>
-            <span>存储</span>
-          </button>
-          <button class="settings-nav-item" data-pane="plugins" type="button">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
-            <span>插件</span>
-          </button>
-          <button class="settings-nav-item" data-pane="privacy" type="button">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-            <span>通知与隐私</span>
-          </button>
-          <button class="settings-nav-item" data-pane="debug" type="button">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
-            <span>高级调试</span>
-          </button>
-          <button class="settings-nav-item" data-pane="about" type="button">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
-            <span>关于 / 环境</span>
-          </button>
-        </nav>
-        <div class="settings-content" id="settingsContent">
-          <!-- 各分类面板由 app.js 渲染 -->
-        </div>
-      </div>
-      <div class="settings-footer">
-        <div class="settings-footer-left">
-          <button class="plugin-btn" id="settingsResetBtn" type="button">恢复默认</button>
-          <button class="plugin-btn" id="settingsExportBtn" type="button">导出配置</button>
-          <button class="plugin-btn" id="settingsImportBtn" type="button">导入配置</button>
-          <input type="file" id="settingsImportFile" accept=".json,application/json" style="display:none;" />
-        </div>
-        <div class="settings-footer-right">
-          <span class="settings-save-hint" id="settingsSaveHint"></span>
-          <button class="plugin-btn" id="settingsCancelBtn" type="button">取消</button>
-          <button class="plugin-btn primary" id="settingsSaveBtn" type="button">保存设置</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- 插件市场弹窗 -->
-  <div class="modal-overlay" id="pluginMarketModal">
-    <div class="modal modal-plugin-market">
-      <div class="modal-header">
-        <h2>插件市场</h2>
-        <div class="plugin-market-tabs">
-          <button class="plugin-tab active" data-tab="browse">浏览</button>
-          <button class="plugin-tab" data-tab="installed">已安装</button>
-          <button class="plugin-tab" data-tab="updates">更新</button>
-          <button class="plugin-tab" data-tab="remote">远程仓库</button>
-          <button class="plugin-tab" data-tab="docs">开发文档</button>
-        </div>
-        <button class="modal-close" id="pluginMarketClose" aria-label="关闭">&times;</button>
-      </div>
-      <div class="modal-body plugin-market-body">
-        <!-- 浏览标签 -->
-        <div class="plugin-pane active" data-pane="browse">
-          <div class="plugin-toolbar">
-            <div class="plugin-search">
-              <input type="text" id="pluginSearchInput" placeholder="搜索插件..." />
-            </div>
-            <div class="plugin-categories" id="pluginCategories"></div>
-            <div class="plugin-toolbar-actions">
-              <button class="plugin-btn" id="importPluginBtn">📁 导入文件</button>
-              <button class="plugin-btn primary" id="refreshPluginMarket">刷新列表</button>
-            </div>
-          </div>
-          <div class="plugin-url-import">
-            <input type="text" id="pluginURLInput" placeholder="从 URL 导入: https://... 或 GitHub raw 链接" />
-            <button class="plugin-btn" id="importFromURLBtn">从 URL 导入</button>
-          </div>
-          <div class="plugin-list" id="pluginList"></div>
-        </div>
-        <!-- 已安装标签 -->
-        <div class="plugin-pane" data-pane="installed">
-          <div class="plugin-list" id="installedPluginList"></div>
-        </div>
-        <!-- 更新标签 -->
-        <div class="plugin-pane" data-pane="updates">
-          <div class="plugin-list" id="updatesPluginList"></div>
-        </div>
-        <!-- 远程仓库标签 -->
-        <div class="plugin-pane" data-pane="remote">
-          <div class="plugin-toolbar">
-            <div class="plugin-search">
-              <input type="text" id="pluginRemoteSearchInput" placeholder="搜索远程插件..." />
-            </div>
-            <div class="plugin-categories plugin-remote-sources" id="remoteSourceSelector"></div>
-          </div>
-          <div class="plugin-list" id="remotePluginList"></div>
-        </div>
-        <!-- 开发文档标签 -->
-        <div class="plugin-pane" data-pane="docs">
-          <div class="plugin-docs" id="pluginDocsContainer"></div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- 插件编写器弹窗 -->
-  <div class="modal-overlay" id="pluginEditorModal">
-    <div class="modal modal-plugin-editor">
-      <div class="modal-header">
-        <h2 id="pluginEditorTitle">插件编写器</h2>
-        <div class="plugin-editor-toolbar">
-          <button class="plugin-btn small" id="newPluginBtn">新建</button>
-          <button class="plugin-btn small" id="savePluginBtn">保存</button>
-          <button class="plugin-btn small" id="testPluginBtn">测试</button>
-          <button class="plugin-btn small" id="formatPluginBtn">格式化</button>
-          <button class="plugin-btn small" id="exportPluginBtn">导出</button>
-        </div>
-        <button class="modal-close" id="pluginEditorClose" aria-label="关闭">&times;</button>
-      </div>
-      <div class="modal-body plugin-editor-body">
-        <div class="plugin-editor-sidebar">
-          <div class="plugin-editor-section">
-            <label>插件名称</label>
-            <input type="text" id="pluginMetaName" placeholder="我的插件" />
-          </div>
-          <div class="plugin-editor-section">
-            <label>版本</label>
-            <input type="text" id="pluginMetaVersion" placeholder="1.0.0" />
-          </div>
-          <div class="plugin-editor-section">
-            <label>作者</label>
-            <input type="text" id="pluginMetaAuthor" placeholder="Anonymous" />
-          </div>
-          <div class="plugin-editor-section">
-            <label>分类</label>
-            <select id="pluginMetaCategory">
-              <option value="compatibility">兼容性</option>
-              <option value="performance">性能</option>
-              <option value="appearance">外观</option>
-              <option value="utility">工具</option>
-              <option value="language">语言</option>
-              <option value="custom">自定义</option>
-            </select>
-          </div>
-          <div class="plugin-editor-section">
-            <label>描述</label>
-            <textarea id="pluginMetaDescription" rows="3" placeholder="插件功能简述"></textarea>
-          </div>
-          <div class="plugin-editor-section">
-            <label>钩子点 (Hook Points)</label>
-            <div class="hook-list" id="hookList"></div>
-          </div>
-          <div class="plugin-editor-section">
-            <label>权限</label>
-            <div class="permission-list" id="permissionList"></div>
-          </div>
-          <div class="plugin-editor-section">
-            <label>代码模板</label>
-            <select id="pluginTemplate">
-              <option value="">-- 选择模板 --</option>
-              <option value="inject-script">注入脚本 (Inject Script)</option>
-              <option value="inject-css">注入 CSS (Inject CSS)</option>
-              <option value="modify-launch">修改启动参数 (Modify Launch)</option>
-              <option value="patch-mirror">修改镜像列表 (Patch Mirror)</option>
-              <option value="ui-extension">UI 扩展 (UI Extension)</option>
-              <option value="hook-event">事件钩子 (Hook Event)</option>
-            </select>
-            <button class="plugin-btn small" id="applyTemplateBtn" style="margin-top:6px;">应用模板</button>
-          </div>
-        </div>
-        <div class="plugin-editor-main">
-          <div class="plugin-editor-tabs">
-            <button class="editor-tab active" data-file="main.js">main.js</button>
-            <button class="editor-tab" data-file="inject.js">inject.js</button>
-            <button class="editor-tab" data-file="style.css">style.css</button>
-            <button class="editor-tab" data-file="config.json">config.json</button>
-            <button class="editor-tab" data-file="manifest.json">manifest.json</button>
-          </div>
-          <div class="plugin-code-wrap">
-            <pre id="pluginCodeHighlight" class="plugin-code-highlight lang-js" aria-hidden="true"></pre>
-            <textarea id="pluginCodeEditor" class="plugin-code-editor" spellcheck="false"></textarea>
-          </div>
-          <div class="plugin-editor-output">
-            <div class="output-header">测试输出</div>
-            <pre id="pluginTestOutput" class="output-content"></pre>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- 游戏容器（浅色毛玻璃） -->
-  <div class="game-overlay" id="gameOverlay">
-    <div class="game-toolbar" id="gameToolbar" style="display:none;">
-      <div class="game-title" id="gameTitle">游戏</div>
-      <div class="game-actions">
-        <button class="game-action-btn" id="gameFullscreenBtn" title="全屏" aria-label="全屏">&#8863;</button>
-        <button class="game-action-btn" id="gameCloseBtn" title="关闭" aria-label="关闭">&times;</button>
-      </div>
-    </div>
-    <div class="game-container" id="gameContainer"></div>
-    <div class="game-launch-content" id="launchContent">
-      <div class="launch-spinner" aria-hidden="true"></div>
-      <div class="launch-text" id="launchText">正在准备启动…</div>
-      <div class="launch-detail" id="launchDetail">请稍候…</div>
-      <div class="launch-progress"><div class="launch-progress-bar" id="launchProgress"></div></div>
-      <button class="launch-cancel-btn" id="launchCancelBtn" style="margin-top:12px;">取消</button>
-    </div>
-  </div>
-
-  <!-- Toast 通知 -->
-  <div class="toast-container" id="toastContainer"></div>
 
   <script src="js/compat.js"></script>
-  <script src="js/versions.js" defer></script>
-  <script src="js/game.js" defer></script>
-  <script src="js/announcements.js" defer></script>
-  <script src="js/plugin-api.js" defer></script>
-  <script src="js/plugin-registry.js" defer></script>
-  <script src="js/plugin-market.js" defer></script>
-  <script src="js/plugin-editor.js" defer></script>
-  <script src="js/app.js" defer></script>
-
-  <!-- 无障碍 aria-live 区域 -->
-  <div aria-live="polite" class="sr-only" id="liveRegion"></div>
+  <script src="js/versions.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/site.js"></script>
 </body>
 </html>

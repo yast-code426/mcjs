@@ -4,8 +4,8 @@
  * - 缓存条目上限自动清理(FIFO)
  * 纯 ES5 写法,不使用 async/await 与箭头函数。
  */
-var CACHE_VERSION = 'mcjs-sw-v4';
-var STATIC_CACHE = 'mcjs-static-v4';
+var CACHE_VERSION = 'mcjs-sw-v5';
+var STATIC_CACHE = 'mcjs-static-v5';
 var GAME_CACHE_PREFIX = 'mcjs-game-';
 var DEFAULT_CACHE_LIMIT = 600; // 默认缓存条目数量限制
 var FETCH_TIMEOUT = 12000;    // 网络回源超时(ms)
@@ -13,14 +13,13 @@ var cacheSizeLimit = DEFAULT_CACHE_LIMIT;
 
 /* 受管理的游戏镜像域名(与 versions.js MIRROR_BASES 对应) */
 var GAME_MIRRORS = [
-  'play.mcjs.cc',
+  'mcjs.144449.xyz',
+  'mcjs-beta.144449.xyz',
+  'mcjs-r2.pages.dev',
   'playmcjscc.pages.dev',
   'play.mcjs.144449.xyz',
-  'ipv6.mcjs.cc',
-  'mirror.mcjs.cc',
   'mcjs-mirror.144449.xyz',
   'mcjs-mirror-test.144449.xyz',
-  'mcjs-beta.144449.xyz',
   '1.mcjslink.144449.xyz',
   '2.mcjslink.144449.xyz',
   '3.mcjslink.144449.xyz',
@@ -34,19 +33,12 @@ var GAME_MIRRORS = [
 var STATIC_ASSETS = [
   './',
   './index.html',
-  './css/style.css',
+  './css/mcjs.css',
   './js/compat.js',
   './js/versions.js',
   './js/game.js',
-  './js/announcements.js',
-  './js/plugin-api.js',
-  './js/plugin-registry.js',
-  './js/plugin-market.js',
-  './js/plugin-editor.js',
-  './js/app.js',
-  './assets/favicon.svg',
-  './assets/bg.jpg',
-  './assets/steve.png'
+  './js/site.js',
+  './assets/favicon.svg'
 ];
 
 function asPromise(v) { return Promise.resolve(v); }
